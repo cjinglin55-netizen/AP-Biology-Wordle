@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AP Bio Wordle</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --gray: #4b5563;
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --border: #334155;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Space Mono', monospace;
+    background-color: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+    background-image: radial-gradient(ellipse at 20% 10%, #0d2a1f 0%, transparent 50%),
+                      radial-gradient(ellipse at 80% 80%, #0a1f2e 0%, transparent 50%);
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.6rem, 5vw, 2.4rem);
+    font-weight: 800;
+    letter-spacing: -1px;
+    background: linear-gradient(135deg, #4ade80, #22d3ee);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    color: var(--muted);
+    font-size: 0.75rem;
+    margin-top: 4px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  #word-info {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  #word-info span {
+    color: #22d3ee;
+    font-weight: 700;
+  }
+
+  #board {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 20px;
+  }
+
+  .row {
+    display: flex;
+    gap: 5px;
+  }
+
+  .tile {
+    width: var(--tile-size, 56px);
+    height: var(--tile-size, 56px);
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--tile-font, 22px);
+    font-weight: 700;
+    text-transform: uppercase;
+    background-color: var(--surface);
+    border-radius: 6px;
+    transition: transform 0.1s ease;
+    font-family: 'Syne', sans-serif;
+  }
+
+  .tile.pop { animation: pop 0.1s ease; }
+  @keyframes pop {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+
+  .tile.shake { animation: shake 0.4s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-6px); }
+    40%     { transform: translateX(6px); }
+    60%     { transform: translateX(-4px); }
+    80%     { transform: translateX(4px); }
+  }
+
+  .correct { background-color: #166534 !important; border-color: var(--green) !important; color: var(--green); }
+  .present { background-color: #92400e !important; border-color: var(--yellow) !important; color: var(--yellow); }
+  .absent  { background-color: #1f2937 !important; border-color: var(--gray) !important; color: var(--muted); }
+
+  #keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .kb-row {
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+  }
+
+  .key {
+    height: 48px;
+    min-width: 36px;
+    padding: 0 8px;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    user-select: none;
+    font-weight: 700;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--text);
+    transition: background-color 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .key:active { transform: scale(0.93); }
+  .key.wide { min-width: 56px; font-size: 0.65rem; }
+
+  .key.correct { background-color: #166534; border-color: var(--green); color: var(--green); }
+  .key.present { background-color: #92400e; border-color: var(--yellow); color: var(--yellow); }
+  .key.absent  { background-color: #111827; border-color: #374151; color: #4b5563; }
+
+  #message {
+    font-weight: 700;
+    font-size: 0.85rem;
+    min-height: 24px;
+    text-align: center;
+    letter-spacing: 1px;
+    color: #22d3ee;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .controls {
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn {
+    padding: 10px 22px;
+    font-size: 0.75rem;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    cursor: pointer;
+    border-radius: 6px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border: none;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+
+  .btn:active { transform: scale(0.96); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #4ade80, #22d3ee);
+    color: #0f172a;
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  #hint-box {
+    display: none;
+    margin-top: 12px;
+    background: var(--surface);
+    border: 1px solid #22d3ee44;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 0.72rem;
+    color: #22d3ee;
+    max-width: 420px;
+    text-align: center;
+    line-height: 1.6;
+    letter-spacing: 0.5px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧬 AP BIO WORDLE</h1>
+  <p>College Board AP Biology Vocabulary</p>
+</header>
+
+<div id="word-info">Word length: <span id="length-display">?</span> letters</div>
+
+<div id="board"></div>
+<div id="message"></div>
+<div id="keyboard"></div>
+
+<div class="controls">
+  <button class="btn btn-primary" onclick="resetGame()">New Word</button>
+  <button class="btn btn-secondary" onclick="showHint()">Hint</button>
+</div>
+
+<div id="hint-box"></div>
+
+<script>
+const wordList = [
+  // 4-letter
+  { word: "GENE", hint: "A segment of DNA that encodes for a protein or functional RNA molecule" },
+  { word: "CELL", hint: "The basic structural and functional unit of all living organisms" },
+  { word: "LOCI", hint: "Plural of locus; the specific positions of genes on a chromosome" },
+  { word: "IONS", hint: "Charged atoms or molecules; essential for nerve impulses and membrane potentials" },
+  { word: "PILI", hint: "Hair-like appendages on bacteria used for attachment or conjugation" },
+  { word: "LUMEN", hint: "The interior space of a tubular structure like the ER or a blood vessel" },
+  // 5-letter
+  { word: "CODON", hint: "A 3-nucleotide sequence on mRNA that specifies a single amino acid" },
+  { word: "EXONS", hint: "Coding sequences in eukaryotic genes that are expressed in the final mRNA" },
+  { word: "KREBS", hint: "The _____ cycle: second stage of aerobic cellular respiration in the mitochondrial matrix" },
+  { word: "PILUS", hint: "A thin appendage on bacteria used for attachment or DNA transfer during conjugation" },
+  { word: "ALLEL", hint: "An alternative form of a gene; determines variation in inherited characteristics" },
+  { word: "LIPID", hint: "Hydrophobic macromolecule; includes fats, oils, phospholipids, and steroids" },
+  { word: "NADPH", hint: "Electron carrier produced in the light reactions of photosynthesis; used in the Calvin cycle" },
+  { word: "OPERON", hint: "A cluster of genes with a shared promoter and operator; e.g., the lac operon in bacteria" },
+  { word: "TURGOR", hint: "Pressure exerted by water against a cell wall; keeps plant cells rigid" },
+  { word: "STOMATA", hint: "Tiny pores in leaf epidermis that regulate gas exchange and water loss via transpiration" },
+  { word: "MITOSIS", hint: "Cell division that produces two genetically identical diploid daughter cells" },
+  { word: "MEIOSIS", hint: "Two rounds of cell division producing four genetically unique haploid gametes" },
+  { word: "OSMOSIS", hint: "The diffusion of water across a selectively permeable membrane from low to high solute concentration" },
+  { word: "GLUCOSE", hint: "A 6-carbon monosaccharide; the primary fuel molecule broken down in cellular respiration" },
+  { word: "INTRON", hint: "Non-coding intervening sequence in eukaryotic pre-mRNA that is removed during RNA splicing" },
+  { word: "ENZYME", hint: "A biological catalyst (usually protein) that lowers activation energy of chemical reactions" },
+  { word: "DIPLOID", hint: "Having two complete sets of chromosomes (2n); characteristic of somatic cells" },
+  { word: "HAPLOID", hint: "Having one set of chromosomes (n); characteristic of gametes after meiosis" },
+  { word: "GAMETE", hint: "A haploid reproductive cell; sperm or egg, produced by meiosis" },
+  { word: "ZYGOTE", hint: "The diploid cell formed by the fusion of two haploid gametes during fertilization" },
+  { word: "PROTEIN", hint: "A polymer of amino acids; performs structural, enzymatic, transport, and signaling roles in cells" },
+  { word: "PLASMID", hint: "Small, circular, extrachromosomal DNA found in bacteria; commonly used in genetic engineering" },
+  { word: "VACUOLE", hint: "A membrane-bound storage organelle; the large central vacuole in plants maintains turgor pressure" },
+  { word: "TELOMERE", hint: "Repetitive non-coding DNA sequences at the ends of eukaryotic chromosomes that protect against degradation" },
+  { word: "RIBOSOME", hint: "Molecular machine (rRNA + proteins) that synthesizes polypeptides by reading mRNA codons" },
+  { word: "LYSOSOME", hint: "Membrane-bound organelle containing hydrolytic enzymes that break down macromolecules and cellular waste" },
+  { word: "MUTATION", hint: "A heritable change in the DNA nucleotide sequence; source of new alleles and genetic variation" },
+  { word: "PHENOTYPE", hint: "The observable physical, biochemical, and behavioral characteristics of an organism" },
+  { word: "GENOTYPE", hint: "The complete genetic makeup of an organism, including both expressed and unexpressed alleles" },
+  { word: "EPISTASIS", hint: "A gene interaction in which one gene masks or modifies the phenotypic expression of another gene" },
+  { word: "SPECIATION", hint: "The evolutionary process by which reproductively isolated populations diverge to form new species" },
+  { word: "ADAPTATION", hint: "A heritable trait that increases an organism's fitness (survival and reproduction) in its environment" },
+  { word: "EVOLUTION", hint: "A change in allele frequencies in a population over successive generations" },
+  { word: "TAXONOMY", hint: "The science of naming, describing, and classifying organisms based on shared characteristics" },
+  { word: "ECOLOGY", hint: "The scientific study of interactions among organisms and between organisms and their environment" },
+  { word: "BIOME", hint: "A major regional community of organisms characterized by its climate, vegetation, and wildlife" },
+  { word: "TROPHIC", hint: "Relating to feeding levels in a food chain; energy flows between _____ levels" },
+  { word: "SYMBIOSIS", hint: "A close, long-term ecological interaction between two or more different species" },
+  { word: "MUTUALISM", hint: "A symbiotic relationship in which both species benefit from the interaction" },
+  { word: "PARASITISM", hint: "A symbiotic relationship in which one organism benefits at the expense of the host" },
+  { word: "HORMONE", hint: "A chemical signal secreted by endocrine cells that travels through blood to affect target cells" },
+  { word: "RECEPTOR", hint: "A protein that specifically binds a signaling molecule (ligand) to trigger a cellular response" },
+  { word: "APOPTOSIS", hint: "Programmed cell death; essential for development, immune function, and prevention of cancer" },
+  { word: "HOMEOSTASIS", hint: "The maintenance of a stable internal physiological environment despite external changes" },
+  { word: "DIFFUSION", hint: "Passive movement of molecules from a region of high concentration to low concentration" },
+  { word: "ENDOCYTOSIS", hint: "Process by which cells engulf extracellular material by forming membrane vesicles" },
+  { word: "EXOCYTOSIS", hint: "Process by which cells secrete molecules by fusing vesicles with the plasma membrane" },
+  { word: "TRANSCRIPTION", hint: "The synthesis of an RNA molecule from a DNA template by RNA polymerase" },
+  { word: "TRANSLATION", hint: "The process of decoding an mRNA sequence to synthesize a specific polypeptide chain" },
+  { word: "REPLICATION", hint: "The process of copying DNA before cell division; uses semiconservative base pairing" },
+  { word: "HELICASE", hint: "Enzyme that unwinds the DNA double helix by breaking hydrogen bonds during replication" },
+  { word: "POLYMERASE", hint: "Enzyme that synthesizes new nucleic acid strands; DNA polymerase adds nucleotides 5' to 3'" },
+  { word: "DOMINANCE", hint: "A relationship where one allele completely masks the phenotypic effect of another in a heterozygote" },
+  { word: "KARYOTYPE", hint: "An organized visual display of all chromosomes in a cell, arranged by size and morphology" },
+  { word: "LINKAGE", hint: "The tendency for genes located on the same chromosome to be inherited together" },
+  { word: "CROSSING", hint: "_____ over: reciprocal exchange of DNA segments between homologous chromosomes during meiosis I" },
+  { word: "CLEAVAGE", hint: "Rapid mitotic cell divisions following fertilization that partition the zygote without growth" },
+  { word: "ANTIBODY", hint: "A Y-shaped immunoglobulin protein produced by B cells that binds a specific antigen" },
+  { word: "ANTIGEN", hint: "Any foreign molecule (often a protein) that triggers an adaptive immune response" },
+  { word: "PATHOGEN", hint: "A microorganism or agent (bacterium, virus, fungus, etc.) that causes disease" },
+  { word: "BOTTLENECK", hint: "A drastic reduction in population size (due to disaster) that severely reduces genetic diversity" },
+  { word: "CLADOGRAM", hint: "A branching diagram that represents the hypothetical evolutionary relationships among groups of organisms" },
+  { word: "PHOSPHORUS", hint: "Macronutrient found in ATP, DNA, RNA, and phospholipids; cycles through water and soil" },
+  { word: "NITROGEN", hint: "Element essential for amino acids and nucleotides; fixed by bacteria in the nitrogen cycle" },
+  { word: "SUBSTRATE", hint: "The specific molecule that an enzyme binds at its active site to catalyze a reaction" },
+  { word: "POPULATION", hint: "All individuals of the same species living in the same geographic area at the same time" },
+  { word: "COMMUNITY", hint: "All populations of different species that inhabit and interact in the same area" },
+  { word: "ECOSYSTEM", hint: "A biological community plus all the abiotic factors (climate, soil, water) in its environment" },
+  { word: "COMMENSALISM", hint: "A symbiotic relationship in which one species benefits and the other is neither helped nor harmed" },
+  { word: "TRANSPIRATION", hint: "The loss of water vapor from plant leaves through stomata; drives water movement via cohesion-tension" },
+  { word: "PLASMOLYSIS", hint: "Shrinkage of a plant cell's cytoplasm away from the cell wall when water is lost by osmosis" },
+  { word: "FEEDBACK", hint: "Negative _____ : a regulatory mechanism in which a change triggers a response that reverses that change" },
+  { word: "PHOTOSYNTHESIS", hint: "The process by which autotrophs convert light energy into chemical energy stored in glucose" },
+  { word: "GASTRULATION", hint: "The process forming three primary germ layers (ectoderm, mesoderm, endoderm) in the developing embryo" },
+  { word: "FERTILIZATION", hint: "The fusion of a haploid sperm and a haploid egg to produce a diploid zygote" },
+  { word: "CHLOROPLAST", hint: "Double-membrane organelle in plant cells where photosynthesis occurs; contains thylakoids and stroma" },
+  { word: "MITOCHONDRIA", hint: "Double-membrane organelle where aerobic respiration occurs; produces most of the cell's ATP" },
+  { word: "NUCLEUS", hint: "Membrane-bound organelle that houses the cell's DNA and is the site of transcription" },
+  { word: "SELECTION", hint: "Natural _____ : differential survival and reproduction based on heritable phenotypic variation" },
+  { word: "ECOLOGY", hint: "The scientific study of the relationships between organisms and their environments" },
+  { word: "HELICASE", hint: "The enzyme that unwinds the DNA double helix during DNA replication" },
+  { word: "IMMUNE", hint: "The _____ system provides specific and nonspecific defenses against pathogens" },
+];
+
+// Only clean single-word entries with length 4–13
+const cleanWords = wordList.filter(w =>
+  !w.word.includes(" ") && !w.word.includes("-") &&
+  w.word.length >= 4 && w.word.length <= 13
+);
+
+// Deduplicate by word
+const seen = new Set();
+const uniqueWords = cleanWords.filter(entry => {
+  if (seen.has(entry.word)) return false;
+  seen.add(entry.word);
+  return true;
+});
+
+let currentEntry = null;
+let secretWord = "";
+let wordLength = 0;
+let currentRow = 0;
+let currentGuess = "";
+const maxRows = 6;
+let gameOver = false;
+
+const board = document.getElementById("board");
+const keyboardEl = document.getElementById("keyboard");
+const message = document.getElementById("message");
+const lengthDisplay = document.getElementById("length-display");
+const hintBox = document.getElementById("hint-box");
+
+function getTileSize(len) {
+  if (len <= 5)  return { size: 58, font: 22 };
+  if (len <= 7)  return { size: 50, font: 18 };
+  if (len <= 9)  return { size: 44, font: 15 };
+  if (len <= 11) return { size: 38, font: 13 };
+  return { size: 34, font: 11 };
+}
+
+function buildBoard() {
+  board.innerHTML = "";
+  const { size, font } = getTileSize(wordLength);
+  document.documentElement.style.setProperty('--tile-size', size + 'px');
+  document.documentElement.style.setProperty('--tile-font', font + 'px');
+
+  for (let i = 0; i < maxRows; i++) {
+    const row = document.createElement("div");
+    row.classList.add("row");
+    for (let j = 0; j < wordLength; j++) {
+      const tile = document.createElement("div");
+      tile.classList.add("tile");
+      row.appendChild(tile);
+    }
+    board.appendChild(row);
+  }
+}
+
+const keyRows = [
+  ["Q","W","E","R","T","Y","U","I","O","P"],
+  ["A","S","D","F","G","H","J","K","L"],
+  ["ENTER","Z","X","C","V","B","N","M","⌫"]
+];
+
+function buildKeyboard() {
+  keyboardEl.innerHTML = "";
+  keyRows.forEach(rowKeys => {
+    const rowEl = document.createElement("div");
+    rowEl.classList.add("kb-row");
+    rowKeys.forEach(k => {
+      const key = document.createElement("div");
+      key.textContent = k;
+      key.classList.add("key");
+      key.dataset.key = k;
+      if (k === "ENTER" || k === "⌫") key.classList.add("wide");
+      key.onclick = () => handleKey(k);
+      rowEl.appendChild(key);
+    });
+    keyboardEl.appendChild(rowEl);
+  });
+}
+
+function handleKey(k) {
+  if (gameOver) return;
+  if (k === "⌫" || k === "Backspace") {
+    currentGuess = currentGuess.slice(0, -1);
+    updateBoard();
+  } else if (k === "ENTER" || k === "Enter") {
+    submitGuess();
+  } else if (/^[A-Za-z]$/.test(k) && currentGuess.length < wordLength) {
+    currentGuess += k.toUpperCase();
+    updateBoard();
+    const tile = board.children[currentRow]?.children[currentGuess.length - 1];
+    if (tile) {
+      tile.classList.remove("pop");
+      void tile.offsetWidth;
+      tile.classList.add("pop");
+    }
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "Backspace") handleKey("Backspace");
+  else if (e.key === "Enter") handleKey("Enter");
+  else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key);
+});
+
+function updateBoard() {
+  const row = board.children[currentRow];
+  if (!row) return;
+  for (let i = 0; i < wordLength; i++) {
+    row.children[i].textContent = currentGuess[i] || "";
+  }
+}
+
+function submitGuess() {
+  if (currentGuess.length !== wordLength) {
+    message.textContent = `Enter a ${wordLength}-letter word.`;
+    const row = board.children[currentRow];
+    if (row) {
+      Array.from(row.children).forEach(t => {
+        t.classList.remove("shake");
+        void t.offsetWidth;
+        t.classList.add("shake");
+      });
+    }
+    return;
+  }
+  message.textContent = "";
+
+  const row = board.children[currentRow];
+  const secretArray = secretWord.split("");
+  const guessArray = currentGuess.split("");
+  const letterCount = {};
+
+  secretArray.forEach(l => { letterCount[l] = (letterCount[l] || 0) + 1; });
+
+  const result = Array(wordLength).fill("absent");
+
+  for (let i = 0; i < wordLength; i++) {
+    if (guessArray[i] === secretArray[i]) {
+      result[i] = "correct";
+      letterCount[guessArray[i]]--;
+    }
+  }
+  for (let i = 0; i < wordLength; i++) {
+    if (result[i] !== "correct" && letterCount[guessArray[i]] > 0) {
+      result[i] = "present";
+      letterCount[guessArray[i]]--;
+    }
+  }
+
+  const colorMap = { correct: "#166534", present: "#92400e", absent: "#1f2937" };
+
+  result.forEach((res, i) => {
+    const tile = row.children[i];
+    setTimeout(() => {
+      // Flip effect via inline style
+      tile.style.transition = "transform 0.25s ease";
+      tile.style.transform = "rotateX(90deg)";
+      setTimeout(() => {
+        tile.classList.add(res);
+        tile.style.transform = "rotateX(0deg)";
+      }, 250);
+    }, i * 100);
+  });
+
+  setTimeout(() => {
+    updateKeyboard(guessArray, result);
+    if (currentGuess === secretWord) {
+      message.textContent = "🎉 Correct!";
+      gameOver = true;
+    } else {
+      currentRow++;
+      currentGuess = "";
+      if (currentRow === maxRows) {
+        message.textContent = `The word was: ${secretWord}`;
+        gameOver = true;
+      }
+    }
+  }, wordLength * 100 + 300);
+}
+
+function updateKeyboard(guessArray, result) {
+  const priority = { correct: 3, present: 2, absent: 1 };
+  guessArray.forEach((letter, i) => {
+    const keyEl = keyboardEl.querySelector(`[data-key="${letter}"]`);
+    if (!keyEl) return;
+    const currentBest = priority[keyEl.dataset.state] || 0;
+    if ((priority[result[i]] || 0) > currentBest) {
+      keyEl.classList.remove("correct","present","absent");
+      keyEl.classList.add(result[i]);
+      keyEl.dataset.state = result[i];
+    }
+  });
+}
+
+function showHint() {
+  hintBox.style.display = hintBox.style.display === "block" ? "none" : "block";
+  hintBox.textContent = currentEntry ? `💡 ${currentEntry.hint}` : "No hint available.";
+}
+
+function resetGame() {
+  currentEntry = uniqueWords[Math.floor(Math.random() * uniqueWords.length)];
+  secretWord = currentEntry.word.toUpperCase();
+  wordLength = secretWord.length;
+  currentRow = 0;
+  currentGuess = "";
+  gameOver = false;
+  message.textContent = "";
+  hintBox.style.display = "none";
+  lengthDisplay.textContent = wordLength;
+  buildBoard();
+  buildKeyboard();
+}
+
+resetGame();
+</script>
+
+</body>
+</html>
